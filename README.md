@@ -18,7 +18,7 @@ The Express server exposes `/api/posts` and `/api/pages` as local endpoints back
 The Express server handles rendered pages and API routes. Vite builds browser assets into `public/build` so Vercel can serve them from its CDN.
 
 1. Import `MrJefferson29/localstunners` in Vercel.
-2. Use the repository root as the Root Directory and select **Other** as the Framework Preset. `vercel.json` also pins this setting so Vercel does not treat the project as a static Vite site.
+2. Use the repository root as the Root Directory and select **Express** as the Framework Preset. `vercel.json` pins this setting so Vercel runs the Express app instead of treating the project as a static Vite site.
 3. Set the Build Command to `npm run build`; leave the Output Directory unset.
 4. Deploy, then check the homepage, an article route, `/api/posts`, and `/sitemap.xml`.
 
