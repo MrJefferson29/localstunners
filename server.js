@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 const app = express();
 const port = process.env.PORT || 3000;
 const root = path.dirname(fileURLToPath(import.meta.url));
-const dist = path.join(root, "dist");
+const publicDir = path.join(root, "public");
+const buildDir = path.join(publicDir, "build");
 const wordpressApi = "https://www.localstunners.org/wp-json/wp/v2";
 const siteOrigin = "https://www.localstunners.org";
 const seoCache = new Map();
@@ -409,7 +410,7 @@ async function renderSearchPage(request, response) {
     ? articleStructuredData(contentData.post, canonical)
     : pageStructuredData(metadata.title, metadata.description, canonical);
   const image = contentData.post?._embedded?.["wp:featuredmedia"]?.[0]?.source_url;
-  const template = htmlTemplate ?? await readFile(path.join(dist, "index.html"), "utf8");
+  const template = htmlTemplate ?? await readFile(path.join(buildDir, "index.html"), "utf8");
   htmlTemplate = template;
   const cacheControl = contentData.error || statusCode === 404 ? "no-store" : "public, max-age=60";
   response.status(statusCode).set("Cache-Control", cacheControl).type("html").send(
@@ -536,7 +537,7 @@ app.get("/index.html", (_request, response) => {
 app.get("/", (request, response, next) => {
   renderSearchPage(request, response).catch(next);
 });
-app.use(express.static(dist, {
+app.use(express.static(publicDir, {
   maxAge: "1d",
   setHeaders(response, filePath) {
     if (filePath.includes(`${path.sep}assets${path.sep}`)) {

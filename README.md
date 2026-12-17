@@ -13,6 +13,17 @@ The original page imagery is stored locally in `public/images`. The site include
 
 The Express server exposes `/api/posts` and `/api/pages` as local endpoints backed by the public WordPress REST API. The Vite development server proxies these endpoints to the same API.
 
+## Deploy to Vercel
+
+The Express server handles rendered pages and API routes. Vite builds browser assets into `public/build` so Vercel can serve them from its CDN.
+
+1. Import `MrJefferson29/localstunners` in Vercel.
+2. Use the repository root as the Root Directory and select the Express framework preset.
+3. Set the Build Command to `npm run build`; leave the Output Directory unset.
+4. Deploy, then check the homepage, an article route, `/api/posts`, and `/sitemap.xml`.
+
+No environment variables are required. The server reads its HTML template from `public/build/index.html`, which is included with its Vercel Function.
+
 ## Search visibility and content
 
 - Production requests receive route-specific HTML, page titles, descriptions, canonical URLs, Open Graph metadata, and JSON-LD before React loads. Article text and the blog archive are included in the initial response for crawlers and visitors without JavaScript.
