@@ -22,7 +22,7 @@ The Express server handles rendered pages and API routes. Vite builds browser as
 3. Set the Build Command to `npm run build`; leave the Output Directory unset.
 4. Deploy, then check the homepage, an article route, `/api/posts`, and `/sitemap.xml`.
 
-No environment variables are required. The server reads its HTML template from `public/build/index.html`, which is included with its Vercel Function.
+No environment variables are required. Vercel detects the root `server.js` Express app and serves the built assets from `public/build`.
 
 ## Search visibility and content
 
