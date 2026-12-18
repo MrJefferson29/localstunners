@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import HomeProducts from "./HomeProducts.jsx";
+import { countryFlag, countryOptions } from "../country-options.js";
+import { productCategories } from "../product-categories.js";
+
+const Marketplace = lazy(() => import("./Marketplace.jsx"));
 
 const localImages = {
   "buying-weed-in-marseille-france": "marseille.jpg",
@@ -20,8 +25,10 @@ const localImages = {
 
 const navigation = [
   { label: "Home", href: "/" },
+  { label: "Explore Guides", href: "/blog/" },
+  { label: "Marketplace", href: "/marketplace/" },
   { label: "About", href: "/about/" },
-  { label: "Local Stunners Blog", href: "/blog/" },
+  { label: "Travel information", href: "/blog/" },
   { label: "Contact", href: "/contact/" },
 ];
 
@@ -52,129 +59,191 @@ function SearchIcon() {
   );
 }
 
-function LeafIcon() {
+function CountrySelector() {
+  const [country, setCountry] = useState(() => {
+    try {
+      const savedCountry = window.localStorage.getItem("global-country-selection") || "";
+      return countryOptions.some(({ code }) => code === savedCountry) ? savedCountry : "";
+    } catch (error) {
+      console.warn("Could not read the saved country selection.", error);
+      return "";
+    }
+  });
+
+  function handleChange(event) {
+    const selectedCountry = event.target.value;
+    setCountry(selectedCountry);
+    try {
+      window.localStorage.setItem("global-country-selection", selectedCountry);
+    } catch (error) {
+      console.warn("Could not save the country selection.", error);
+      // The selection remains active for this page when storage is unavailable.
+    }
+  }
+
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M20.8 3.2C11.3 2.8 5.2 5.2 4.1 11c-.8 4.1 2.1 6.7 5.5 6.2 5.8-.9 9.2-6.5 11.2-14Z" />
-      <path d="M3 21c3.4-5.7 7.3-9.2 13.2-12.8" />
-    </svg>
+    <div className="country-selector">
+      <label htmlFor="country-select">Select your country</label>
+      <select id="country-select" value={country} onChange={handleChange}>
+        <option value="">Choose a country</option>
+        {countryOptions.map(({ code, name }) => (
+          <option key={code} value={code}>{countryFlag(code)} {name}</option>
+        ))}
+      </select>
+    </div>
   );
 }
 
-function Header({ onSearch = () => {}, pageHeader = false, overlay = false }) {
+function Header({ onSearch = () => {}, pageHeader = false, overlay = false, storefront = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get("search") || "");
+  const items = storefront
+    ? [
+      { label: "Home", href: "/" },
+      { label: "Shop all", href: "/marketplace/" },
+      { label: "About", href: "/about/" },
+      { label: "Travel guides", href: "/blog/" },
+      { label: "Contact", href: "/contact/" },
+    ]
+    : navigation;
 
   return (
     <header className={`site-header${pageHeader ? " inner-page-header" : ""}${overlay ? " overlay-page-header" : ""}`} id="top">
-      <a className="brand" href="/" aria-label="LocalStunners.org home">
-        <img src="/images/logo.webp" alt="Local Stunners logo" />
-      </a>
-      <nav className={menuOpen ? "primary-nav is-open" : "primary-nav"} aria-label="Primary navigation">
-        {navigation.map((item) => (
-          <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)}>
-            {item.label}
-          </a>
-        ))}
-      </nav>
-      <div className="header-actions">
-        <button
-          className="search-toggle"
-          type="button"
-          aria-label={searchOpen ? "Close search" : "Open search"}
-          aria-expanded={searchOpen}
-          onClick={() => setSearchOpen((open) => !open)}
-        >
-          <SearchIcon />
-        </button>
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <span />
-          <span />
-          <span />
-        </button>
+      <div className="header-utility">
+        {storefront
+          ? <CountrySelector />
+          : <>
+            <span>UK-based publisher · General information</span>
+            <a href="https://www.gov.uk/foreign-travel-advice" target="_blank" rel="noreferrer">
+            UK FCDO travel advice <span aria-hidden="true">↗</span>
+            </a>
+          </>}
       </div>
-      {searchOpen && (
-        <form className="search-panel" role="search" onSubmit={(event) => event.preventDefault()}>
-          <label htmlFor="site-search">Search this site</label>
-          <input
-            id="site-search"
-            type="search"
-            placeholder="Search..."
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              onSearch(event.target.value);
-            }}
-            autoFocus
-          />
-          <button type="submit">Search</button>
-        </form>
-      )}
+      <div className="header-main">
+        <a className="brand" href="/" aria-label="Global Cannabis Collective home">
+          <span className="brand-wordmark" aria-label="Global Cannabis Collective">
+            <span>Global</span>
+            <span>Cannabis Collective</span>
+          </span>
+        </a>
+        <nav className={menuOpen ? "primary-nav is-open" : "primary-nav"} aria-label="Primary navigation">
+          {items.map((item) => (
+            <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)}>
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div className="header-actions">
+          <form
+            className={`header-search${searchOpen ? " is-open" : ""}`}
+            role="search"
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <label className="visually-hidden" htmlFor="site-search">{storefront ? "Search products" : "Search travel guides"}</label>
+            <input
+              id="site-search"
+              type="search"
+              placeholder={storefront ? "Search products" : "Search guides"}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                onSearch(event.target.value);
+              }}
+            />
+            <button
+              className="search-toggle"
+              type="button"
+              aria-label={searchOpen ? "Close search" : "Open search"}
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((open) => !open)}
+            >
+              <SearchIcon />
+            </button>
+          </form>
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+        </div>
+      </div>
     </header>
   );
 }
 
-function Hero({ onSearch }) {
+function HomeHero() {
   return (
-    <section className="hero" aria-labelledby="hero-title">
-      <Header onSearch={onSearch} />
-      <div className="hero-content">
-        <h1 id="hero-title">Cannabis Laws and Travel Guides for Destinations Worldwide</h1>
-        <p>
-          Explore destination-focused information about cannabis laws and travel regulations. Rules differ
-          between places and can change, so confirm current requirements with official authorities before you travel.
-        </p>
-        <div className="hero-buttons">
-          <a className="button button-green" href="/blog/">Browse travel guides</a>
-          <a className="button button-outline" href="/about/">About Local Stunners</a>
-        </div>
+    <section className="home-banner" aria-labelledby="hero-title">
+      <div className="home-banner-copy">
+        <p className="eyebrow">Thoughtful finds for your needs</p>
+        <h1 id="hero-title">PREMIUM CANNABIS, RESPONSIBLY SOURCED.</h1>
+        <p>Discover Products Tailored To Your Region.</p>
+        <a href="/marketplace/" className="banner-link">Explore all products <span aria-hidden="true">→</span></a>
       </div>
     </section>
   );
 }
 
-function Introduction() {
+const guideCategories = [
+  { title: "Laws & regulations", description: "Understand how rules differ by destination.", image: "featured-paris.jpg", search: "laws" },
+  { title: "Travel & borders", description: "Research travel rules and border guidance.", image: "featured-munich.jpg", search: "travel" },
+  { title: "Medical policies", description: "Explore general information on medical frameworks.", image: "featured-adelaide.jpeg", search: "medical" },
+  { title: "City guides", description: "Browse destination-focused articles and updates.", image: "graz.jpeg", search: "cannabis" },
+];
+
+function GuideCategories() {
   return (
-    <section className="introduction section-wrap" id="about">
-      <div className="intro-column intro-story">
-        <p className="eyebrow">Promoting Responsible Awareness |</p>
-        <h2>Global Guide to Cannabis Laws</h2>
-        <p>
-          Welcome to LocalStunners.org, a UK-based site with destination-focused information about cannabis
-          laws, travel regulations, and responsible awareness. Rules vary around the world, so readers should
-          check current official guidance for each destination.
-        </p>
-        <h3>Our Vision</h3>
-        <p>
-          We aim to make cannabis law and travel information easier to navigate for readers researching
-          regulations in different countries and cities.
-        </p>
+    <section className="guide-categories" aria-labelledby="categories-title">
+      <div className="section-heading">
+        <p className="eyebrow">Explore the library</p>
+        <h2 id="categories-title">Browse by topic</h2>
       </div>
-      <div className="intro-column intro-work">
-        <h2>What We Do</h2>
-        <p>
-        <a href="#top">LocalStunners.org</a> publishes educational pages about cannabis-related laws,
-        regulations, and travel considerations from around the world. Rules differ by destination; readers
-        should check current official sources for the requirements that apply to them.
-        </p>
-        <p>Our content includes information on:</p>
-        <ul>
-          <li>Cannabis laws by country, state, and city</li>
-          <li>Travel guidance for domestic and international travelers</li>
-          <li>Airport and border regulations</li>
-          <li>Medical and recreational cannabis policies</li>
-          <li>Responsible cannabis education and safety information</li>
-          <li>General information about legal updates and travel considerations</li>
-        </ul>
+      <div className="guide-category-grid">
+        {guideCategories.map((category) => (
+          <a
+            className="guide-category"
+            href={`/blog/?search=${encodeURIComponent(category.search)}`}
+            key={category.title}
+          >
+            <img src={`/images/${category.image}`} alt="" loading="lazy" />
+            <span className="guide-category-copy">
+              <strong>{category.title}</strong>
+              <span>{category.description}</span>
+              <span className="guide-category-link">View guides <span aria-hidden="true">→</span></span>
+            </span>
+          </a>
+        ))}
       </div>
     </section>
+  );
+}
+
+function GuideSidebar() {
+  return (
+    <aside className="guide-sidebar" aria-label="Guide information">
+      <div className="sidebar-block">
+        <h2>Explore guides</h2>
+        <a href="/blog/">All destination guides</a>
+        <a href="/blog/?search=France">France</a>
+        <a href="/blog/?search=Germany">Germany</a>
+        <a href="/blog/?search=travel">Travel considerations</a>
+      </div>
+      <div className="sidebar-note">
+        <p className="eyebrow">Before you go</p>
+        <h2>Check official sources</h2>
+        <p>Rules can change and this site is general information, not legal advice.</p>
+        <a href="https://www.gov.uk/foreign-travel-advice" target="_blank" rel="noreferrer">
+          UK FCDO travel advice <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </aside>
   );
 }
 
@@ -184,7 +253,7 @@ function Posts({ searchTerm }) {
   const { loading, posts: latestPosts, error } = useWordPressPosts(`/api/posts?${query}`);
 
   return (
-    <section className="posts-section" id="posts">
+    <section className="posts-section home-posts" id="posts">
       <div className="posts-section-intro">
         <h2>{searchTerm ? "Search results" : "Latest destination guides"}</h2>
         <p>Browse recent articles, then verify current rules with the relevant official authorities.</p>
@@ -200,46 +269,6 @@ function Posts({ searchTerm }) {
         </div>
       )}
       {!searchTerm && <a className="button button-more" href="/blog/">View all travel guides</a>}
-    </section>
-  );
-}
-
-function FeaturedCities() {
-  return (
-    <section className="featured-cities" id="featured">
-      <div className="featured-inner">
-        <p className="eyebrow featured-eyebrow"><LeafIcon /> Top Featured Cities</p>
-        <h2>
-          Destination guides for cannabis law and travel information.
-          <br />Featured Guides: Munich | Paris | Adelaide
-        </h2>
-        <div className="featured-grid">
-          <a className="featured-side" href="/get-weed-in-munich-germany/">
-            <img
-              src="/images/featured-munich.jpg"
-              alt="Travel guide to Munich, Germany"
-              width="1024"
-              height="683"
-              loading="lazy"
-            />
-          </a>
-          <a className="featured-center" href="/buy-weed-in-paris-france/">
-            <span>Cannabis laws and travel in Paris, France</span>
-          </a>
-          <a className="featured-side" href="/buying-weed-in-adelaide-australia/">
-            <img
-              src="/images/featured-adelaide.jpeg"
-              alt="Travel guide to Adelaide, Australia"
-              width="540"
-              height="312"
-              loading="lazy"
-            />
-          </a>
-        </div>
-        <a className="button button-more" href="/blog/">
-          View More <span aria-hidden="true">›</span>
-        </a>
-      </div>
     </section>
   );
 }
@@ -261,7 +290,7 @@ const editorialPrinciples = [
 
 function EditorialPrinciples() {
   return (
-    <section className="editorial-principles">
+    <section className="editorial-principles" id="reader-guidance">
       <div className="editorial-inner">
         <p className="eyebrow">A note for readers</p>
         <h2>Using our cannabis travel guides</h2>
@@ -278,44 +307,67 @@ function EditorialPrinciples() {
   );
 }
 
-function Footer() {
+function Footer({ storefront = false }) {
   return (
     <footer className="site-footer" id="footer">
       <div className="footer-main">
         <div className="footer-brand">
-          <a href="/"><img src="/images/footer-logo.png" alt="Local Stunners" loading="lazy" /></a>
-          <p>Cannabis law and travel information for destinations worldwide.</p>
-        </div>
-        <div>
-          <h2>Quick Links</h2>
-          <ul>
-            <li><a href="/">Home</a></li>
-            <li><a href="/about/">About</a></li>
-            <li><a href="/blog/">Local Stunners Blog</a></li>
-            <li><a href="/contact/">Contact</a></li>
-          </ul>
+          <a className="footer-wordmark" href="/" aria-label="Global Cannabis Collective home">
+            <span>Global</span>
+            <span>Cannabis Collective</span>
+          </a>
+          <p>{storefront ? "Thoughtful finds from independent sellers, all in one place." : "Destination-focused travel information and practical reader guidance."}</p>
         </div>
         <div>
           <h2>Explore</h2>
           <ul>
-            <li><a href="/blog/">Latest travel guides</a></li>
-            <li><a href="/about/">About Local Stunners</a></li>
+            <li><a href="/">Home</a></li>
+            <li><a href="/marketplace/">{storefront ? "Shop all" : "Marketplace"}</a></li>
+            <li><a href="/about/">About</a></li>
+            <li><a href="/blog/">Travel guides</a></li>
+            <li><a href="/contact/">Contact</a></li>
           </ul>
         </div>
         <div>
-          <h2>Official guidance</h2>
+          <h2>{storefront ? "Shop categories" : "Explore"}</h2>
           <ul>
-            <li>
-              <a href="https://www.gov.uk/foreign-travel-advice" target="_blank" rel="noreferrer">
-                UK FCDO travel advice
-              </a>
-            </li>
-            <li><a href="/contact/">Site information</a></li>
+            {storefront ? (
+              productCategories.map((category) => (
+                <li key={category}><a href={`/marketplace/?category=${encodeURIComponent(category)}`}>{category}</a></li>
+              ))
+            ) : (
+              <>
+                <li><a href="/blog/">Latest travel guides</a></li>
+                <li><a href="/about/">About Local Stunners</a></li>
+              </>
+            )}
+          </ul>
+        </div>
+        <div>
+          <h2>{storefront ? "Selling & enquiries" : "Official guidance"}</h2>
+          <ul>
+            {storefront ? (
+              <>
+                <li><a href="/marketplace/">Browse all products</a></li>
+                <li><a href="/contact/">Contact information</a></li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <a href="https://www.gov.uk/foreign-travel-advice" target="_blank" rel="noreferrer">
+                    UK FCDO travel advice
+                  </a>
+                </li>
+                <li><a href="/contact/">Site information</a></li>
+              </>
+            )}
           </ul>
         </div>
       </div>
       <div className="footer-bottom">
-        Copyright © {new Date().getFullYear()} Local Stunners. General information only; laws can change.
+        {storefront
+          ? `Copyright © ${new Date().getFullYear()} Global Cannabis Collective. Product enquiries only; no online checkout.`
+          : `Copyright © ${new Date().getFullYear()} Global Cannabis Collective. General information only; laws can change.`}
       </div>
     </footer>
   );
@@ -829,8 +881,8 @@ export default function App() {
   useEffect(() => {
     const pageData = {
       "/": {
-        title: "Cannabis Laws & Travel Guides Worldwide | Local Stunners",
-        description: "Explore destination-focused information about cannabis laws and travel regulations. Check current official guidance before you travel.",
+        title: "Local Stunners Marketplace | Thoughtful Everyday Finds",
+        description: "Browse independent listings for home, electronics, clothing, books and more. Contact sellers directly about products.",
       },
       "/about": {
         title: "About Local Stunners | Cannabis Law & Travel Information",
@@ -862,21 +914,28 @@ export default function App() {
     });
   }, [pathname]);
 
+  if (pathname.startsWith("/marketplace")) {
+    return (
+      <Suspense fallback={<p className="market-state" role="status">Loading marketplace…</p>}>
+        <Marketplace pathname={pathname} />
+      </Suspense>
+    );
+  }
+
   return (
     <>
+      <Header pageHeader={!isHome} overlay={false} onSearch={setSearchTerm} storefront={isHome} />
       {isHome ? (
-        <>
-          <Hero onSearch={setSearchTerm} />
-          <main>
-            <Introduction />
-            <Posts searchTerm={searchTerm} />
-            <FeaturedCities />
-            <EditorialPrinciples />
-          </main>
-        </>
+        <main className="home-shell">
+          <HomeHero />
+          <HomeProducts searchTerm={searchTerm} />
+          <section className="home-guide-note">
+            <p>Looking for travel information?</p>
+            <a href="/blog/">Explore our destination guides <span aria-hidden="true">→</span></a>
+          </section>
+        </main>
       ) : (
         <>
-          <Header pageHeader overlay={isAbout || isContact} onSearch={setSearchTerm} />
           <main className="inner-page">
             {isAbout && <AboutPage />}
             {isBlog && <BlogPage searchTerm={searchTerm} />}
@@ -885,7 +944,7 @@ export default function App() {
           </main>
         </>
       )}
-      <Footer />
+      <Footer storefront={isHome} />
       <ScrollToTop />
     </>
   );

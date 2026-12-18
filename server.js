@@ -2,8 +2,19 @@ import express from "express";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import marketplaceRouter from "./marketplace.js";
+import { listPublicProducts } from "./marketplace.js";
+import { productCategories } from "./product-categories.js";
+import { countryFlag, countryOptions } from "./country-options.js";
 
 const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "16kb" }));
+app.use((request, response, next) => {
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 const port = process.env.PORT || 3000;
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, "public");
@@ -15,8 +26,8 @@ let htmlTemplate;
 
 const staticPages = {
   "/": {
-    title: "Cannabis Laws & Travel Guides Worldwide | Local Stunners",
-    description: "Explore destination-focused information about cannabis laws and travel regulations. Check current official guidance before you travel.",
+    title: "Local Stunners Marketplace | Thoughtful Everyday Finds",
+    description: "Browse independent listings for home, electronics, clothing, books and more. Contact sellers directly about products.",
   },
   "/about/": {
     title: "About Local Stunners | Cannabis Law & Travel Information",
@@ -235,8 +246,16 @@ function articleStructuredData(post, canonical) {
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
-function renderNavigation() {
-  return `<nav aria-label="Primary navigation"><a href="/">Home</a> <a href="/about/">About</a> <a href="/blog/">Blog</a> <a href="/contact/">Contact</a></nav>`;
+function renderNavigation(storefront = false) {
+  const utility = storefront
+    ? `<div class="country-selector"><label for="country-select">Select your country</label><select id="country-select"><option value="">Choose a country</option>${countryOptions.map(({ code, name }) => `<option value="${code}">${countryFlag(code)} ${escapeHtml(name)}</option>`).join("")}</select></div>`
+    : '<span>UK-based publisher · General information</span><a href="https://www.gov.uk/foreign-travel-advice" target="_blank" rel="noreferrer">UK FCDO travel advice <span aria-hidden="true">↗</span></a>';
+  const searchLabel = storefront ? "Search products" : "Search travel guides";
+  const searchPlaceholder = storefront ? "Search products" : "Search guides";
+  const links = storefront
+    ? '<a href="/">Home</a><a href="/marketplace/">Shop all</a><a href="/about/">About</a><a href="/blog/">Travel guides</a><a href="/contact/">Contact</a>'
+    : '<a href="/">Home</a><a href="/blog/">Explore Guides</a><a href="/marketplace/">Marketplace</a><a href="/about/">About</a><a href="/blog/">Travel information</a><a href="/contact/">Contact</a>';
+  return `<header class="site-header" id="top"><div class="header-utility">${utility}</div><div class="header-main"><a class="brand" href="/" aria-label="Global Cannabis Collective home"><span class="brand-wordmark" aria-label="Global Cannabis Collective"><span>Global</span><span>Cannabis Collective</span></span></a><nav class="primary-nav" aria-label="Primary navigation">${links}</nav><div class="header-actions"><form class="header-search" role="search"><label class="visually-hidden" for="site-search">${searchLabel}</label><input id="site-search" type="search" placeholder="${searchPlaceholder}"><button class="search-toggle" type="button" aria-label="Search"><span aria-hidden="true">⌕</span></button></form><button class="menu-toggle" type="button" aria-label="Open menu"><span></span><span></span><span></span></button></div></div></header>`;
 }
 
 function renderPostCards(posts) {
@@ -244,8 +263,28 @@ function renderPostCards(posts) {
     const title = postTitle(post);
     const description = textFromHtml(post.excerpt?.rendered || "");
     const canonical = `/${encodeURIComponent(post.slug)}/`;
-    return `<article class="post-card"><div class="post-copy"><h2><a href="${canonical}">${escapeHtml(title)}</a></h2><p>${escapeHtml(description)}</p><a class="read-more" href="${canonical}">Read article</a></div></article>`;
+    const image = post._embedded?.["wp:featuredmedia"]?.[0]?.source_url;
+    return `<article class="post-card${image ? " has-image" : " no-image"}">${image ? `<a class="post-image" href="${canonical}"><img src="${escapeHtml(image)}" alt="${escapeHtml(title)}" loading="lazy"></a>` : ""}<div class="post-copy"><h2><a href="${canonical}">${escapeHtml(title)}</a></h2><p>${escapeHtml(description)}</p><a class="read-more" href="${canonical}">Read article</a></div></article>`;
   }).join("")}</div>`;
+}
+
+function renderMarketplaceCards(products) {
+  const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+  const quantityNumber = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
+  return `<div class="market-product-grid">${products.map((product) => {
+    const url = `/marketplace/${encodeURIComponent(product.id)}/`;
+    const image = product.images[0];
+    const quantity = `${quantityNumber.format(product.quantity)} ${product.quantityUnit || "lb"}`;
+    const description = product.description.length > 150
+      ? `${product.description.slice(0, 147).trimEnd()}…`
+      : product.description;
+    return `<article class="market-product-card is-compact"><a href="${url}" class="market-product-image">${image ? `<img src="${escapeHtml(image.url)}" alt="${escapeHtml(product.name)}" loading="lazy">` : "<span>Photo coming soon</span>"}${product.quantity === 0 ? '<span class="market-sold-out">Unavailable</span>' : ""}</a><div class="market-product-copy"><div class="market-product-labels"><span class="market-category-label">${escapeHtml(product.category)}</span><span class="market-stock${product.quantity === 0 ? " is-unavailable" : ""}">${product.quantity > 0 ? `${escapeHtml(quantity)} available` : "Unavailable"}</span></div><h2><a href="${url}">${escapeHtml(product.name)}</a></h2><p class="market-price">${currency.format(product.price)}</p><p class="market-product-description">${escapeHtml(description)}</p><a class="market-text-link" href="${url}">View product <span aria-hidden="true">→</span></a></div></article>`;
+  }).join("")}</div>`;
+}
+
+function renderProductCategories() {
+  const symbols = ["⌂", "◇", "◌", "▤", "＋"];
+  return `<div class="market-category-tiles" aria-label="Product categories">${productCategories.map((category, index) => `<a class="market-category-tile category-tone-${index}" href="/marketplace/?category=${encodeURIComponent(category)}"><span class="market-category-symbol" aria-hidden="true">${symbols[index]}</span><span class="market-category-name">${escapeHtml(category)}</span><span class="market-category-action">Explore <span aria-hidden="true">→</span></span></a>`).join("")}</div>`;
 }
 
 function serializeInitialPost(post, includeContent = false) {
@@ -278,21 +317,26 @@ function renderArticle(post) {
   const updated = post.modified_gmt || post.modified || published;
   const publishedDate = published?.slice(0, 10) || "";
   const updatedDate = updated?.slice(0, 10) || "";
-  return `<header>${renderNavigation()}</header><main class="inner-page"><article class="article-detail"><h1>${escapeHtml(title)}</h1><p class="article-meta">Published <time datetime="${escapeHtml(published)}">${escapeHtml(publishedDate)}</time>${updated !== published ? ` / Updated <time datetime="${escapeHtml(updated)}">${escapeHtml(updatedDate)}</time>` : ""}</p><p class="article-disclaimer">This guide is general information, not legal advice. Laws and travel rules can change; check current official government guidance before making decisions or travelling. UK travellers can also check <a href="https://www.gov.uk/foreign-travel-advice">FCDO foreign travel advice</a>.</p><div class="article-body">${htmlParagraphs(post.content?.rendered || post.excerpt?.rendered || "")}</div><a class="article-back-link" href="/blog/">Back to Blog</a></article></main>`;
+  return `${renderNavigation()}<main class="inner-page"><article class="article-detail"><h1>${escapeHtml(title)}</h1><p class="article-meta">Published <time datetime="${escapeHtml(published)}">${escapeHtml(publishedDate)}</time>${updated !== published ? ` / Updated <time datetime="${escapeHtml(updated)}">${escapeHtml(updatedDate)}</time>` : ""}</p><p class="article-disclaimer">This guide is general information, not legal advice. Laws and travel rules can change; check current official government guidance before making decisions or travelling. UK travellers can also check <a href="https://www.gov.uk/foreign-travel-advice">FCDO foreign travel advice</a>.</p><div class="article-body">${htmlParagraphs(post.content?.rendered || post.excerpt?.rendered || "")}</div><a class="article-back-link" href="/blog/">Back to Blog</a></article></main>`;
 }
 
 function renderPageContent(pathname, data) {
   if (pathname === "/") {
-    return `<header>${renderNavigation()}</header><main><section class="hero-content"><h1>Cannabis Laws and Travel Guides for Destinations Worldwide</h1><p>Explore destination-focused information about cannabis laws and travel regulations. Rules differ between places and can change, so confirm current requirements with official authorities before you travel.</p></section><section class="section-wrap"><h2>Global Guide to Cannabis Laws</h2><p>LocalStunners.org is based in the United Kingdom and publishes destination-focused information about cannabis laws and travel. Check current official guidance for each destination.</p><h2>Latest travel guides</h2>${data.error ? `<p role="alert">${escapeHtml(data.error)}</p>` : renderPostCards(data.posts)}</section></main>`;
+    const products = data.error
+      ? `<p class="market-state market-error" role="alert">${escapeHtml(data.error)}</p>`
+      : data.products.length
+        ? renderMarketplaceCards(data.products)
+        : '<div class="market-empty"><h3>The shelves are waiting.</h3><p>Check back soon for new listings.</p></div>';
+    return `${renderNavigation(true)}<main class="home-shell"><section class="home-banner" aria-labelledby="hero-title"><div class="home-banner-copy"><p class="eyebrow">Thoughtful finds from independent sellers</p><h1 id="hero-title">Good things, found here.</h1><p>Browse practical everyday goods, discover new favourites, and ask sellers directly for more details.</p><a href="/marketplace/" class="banner-link">Explore all products <span aria-hidden="true">→</span></a></div></section><section class="market-catalog home-market-catalog"><div class="market-category-heading"><div><p class="market-eyebrow">Find something you’ll love</p><h2>Shop by category</h2></div><a class="market-text-link" href="/marketplace/">Browse all products <span aria-hidden="true">→</span></a></div>${renderProductCategories()}<div class="market-home-products-heading"><div><p class="market-eyebrow">The latest finds</p><h2>Featured products</h2></div></div>${products}<a class="market-button home-market-link" href="/marketplace/">Browse the marketplace <span aria-hidden="true">→</span></a></section><section class="home-guide-note"><p>Looking for travel information?</p><a href="/blog/">Explore our destination guides <span aria-hidden="true">→</span></a></section></main>`;
   }
   if (pathname === "/about/") {
-    return `<header>${renderNavigation()}</header><main class="inner-page"><section class="about-story-page"><div class="about-story-copy"><p class="eyebrow">Our Story</p><h1>Destination Information on Cannabis Laws and Travel</h1><p>LocalStunners.org is based in the United Kingdom and publishes destination-focused information about cannabis laws and travel. Regulations differ between countries and can change, so readers should verify current requirements with official authorities before making decisions.</p></div></section><section class="about-mission"><div class="about-mission-copy"><h2>Our Mission</h2><p>Our aim is to make information about cannabis laws and travel easier to understand. Use these guides as a starting point and consult current official sources for the rules that apply to you.</p></div></section></main>`;
+    return `${renderNavigation()}<main class="inner-page"><section class="about-story-page"><div class="about-story-copy"><p class="eyebrow">Our Story</p><h1>Destination Information on Cannabis Laws and Travel</h1><p>LocalStunners.org is based in the United Kingdom and publishes destination-focused information about cannabis laws and travel. Regulations differ between countries and can change, so readers should verify current requirements with official authorities before making decisions.</p></div></section><section class="about-mission"><div class="about-mission-copy"><h2>Our Mission</h2><p>Our aim is to make information about cannabis laws and travel easier to understand. Use these guides as a starting point and consult current official sources for the rules that apply to you.</p></div></section></main>`;
   }
   if (pathname === "/blog/") {
-    return `<header>${renderNavigation()}</header><main class="inner-page"><section class="archive-heading"><p class="eyebrow">Local Stunners</p><h1>Blog</h1><p class="archive-description">Destination-focused guides to cannabis laws and travel. Regulations can change; confirm current rules with official authorities before travelling.</p></section><section class="posts-section inner-posts">${renderPostCards(data.posts)}</section></main>`;
+    return `${renderNavigation()}<main class="inner-page"><section class="archive-heading"><p class="eyebrow">Local Stunners</p><h1>Blog</h1><p class="archive-description">Destination-focused guides to cannabis laws and travel. Regulations can change; confirm current rules with official authorities before travelling.</p></section><section class="posts-section inner-posts">${renderPostCards(data.posts)}</section></main>`;
   }
   if (pathname === "/contact/") {
-    return `<header>${renderNavigation()}</header><main class="inner-page"><section class="inner-page-hero"><h1>Contact Local Stunners</h1><p>LocalStunners.org is based in the United Kingdom and publishes general information about cannabis law and travel.</p></section><section class="contact-main"><div><h2>Our Location</h2><p>LocalStunners.org is based in the United Kingdom.</p></div><div class="contact-form"><h2>Contact information</h2><p>No contact inbox has been provided for this site. This page does not collect or store messages.</p></div></section></main>`;
+    return `${renderNavigation()}<main class="inner-page"><section class="inner-page-hero"><h1>Contact Local Stunners</h1><p>LocalStunners.org is based in the United Kingdom and publishes general information about cannabis law and travel.</p></section><section class="contact-main"><div><h2>Our Location</h2><p>LocalStunners.org is based in the United Kingdom.</p></div><div class="contact-form"><h2>Contact information</h2><p>No contact inbox has been provided for this site. This page does not collect or store messages.</p></div></section></main>`;
   }
   if (data.post) return renderArticle(data.post);
   return `<main><h1>Page not found</h1><p>The page you requested could not be found.</p><p><a href="/">Return to the homepage</a></p></main>`;
@@ -335,6 +379,27 @@ async function renderSearchPage(request, response) {
   }
 
   let pathname = originalPath || "/";
+  if (pathname.startsWith("/marketplace")) {
+    const metadata = {
+      title: "Marketplace | Local Stunners",
+      description: "Browse products and manage your marketplace listings.",
+    };
+    const canonical = `${siteOrigin}${pathname}`;
+    const template = htmlTemplate ?? await readFile(path.join(buildDir, "index.html"), "utf8");
+    htmlTemplate = template;
+    response
+      .set("Cache-Control", "no-store")
+      .type("html")
+      .send(renderHtmlDocument(template, {
+        ...metadata,
+        canonical,
+        robots: "noindex,follow",
+        schema: pageStructuredData(metadata.title, metadata.description, canonical),
+        content: "",
+      }));
+    return;
+  }
+
   const queryPage = Number.parseInt(request.query.page ?? "1", 10);
   const page = Number.isInteger(queryPage) && queryPage > 0 ? queryPage : 1;
   let contentData = {};
@@ -356,19 +421,11 @@ async function renderSearchPage(request, response) {
     };
     if (search) metadata = { ...metadata, title: `Search results | ${staticPages["/blog/"].title}` };
   } else if (pathname === "/") {
-    const query = { per_page: "6", page: "1" };
-    if (search) query.search = search;
     try {
-      const result = await fetchWordPressJson("posts", query);
-      contentData.posts = result.data;
-      contentData.initialData = {
-        url: `/api/posts?${new URLSearchParams(query)}`,
-        posts: result.data.map((post) => serializeInitialPost(post)),
-        totalPages: result.totalPages,
-      };
+      contentData.products = await listPublicProducts({ limit: 8 });
     } catch (error) {
-      console.error("Could not pre-render homepage guides:", error.message);
-      contentData.error = "Latest guides are temporarily unavailable.";
+      console.error("Could not pre-render homepage products:", error.message);
+      contentData.error = "Products are temporarily unavailable.";
     }
   } else if (!metadata) {
     const slug = pathname.slice(1, -1);
@@ -479,6 +536,7 @@ app.get("/api/posts", (request, response, next) => {
 app.get("/api/pages", (request, response, next) => {
   proxyWordPressResource(request, response, "pages").catch(next);
 });
+app.use("/api/marketplace", marketplaceRouter);
 
 app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });
@@ -534,6 +592,9 @@ app.use("/api", (_request, response) => {
 app.get("/index.html", (_request, response) => {
   response.redirect(301, "/");
 });
+app.get(/^\/marketplace(?:\/|$)/, (request, response, next) => {
+  renderSearchPage(request, response).catch(next);
+});
 app.get("/", (request, response, next) => {
   renderSearchPage(request, response).catch(next);
 });
@@ -550,6 +611,14 @@ app.get(/.*/, (request, response, next) => {
 });
 
 app.use((error, _request, response, _next) => {
+  if (error?.type === "entity.parse.failed") {
+    response.status(400).json({ error: "Request body must contain valid JSON." });
+    return;
+  }
+  if (error?.type === "entity.too.large") {
+    response.status(413).json({ error: "Request body is too large." });
+    return;
+  }
   console.error("API request failed:", error.message);
   response.status(502).json({ error: "The content service is temporarily unavailable." });
 });

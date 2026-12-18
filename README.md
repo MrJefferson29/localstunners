@@ -5,13 +5,32 @@ React frontend with an Express server for production static files and a local pr
 ## Run locally
 
 - `npm install`
-- `npm run dev` for the Vite development server
+- Copy `.env.example` to `.env` and set the marketplace service credentials (see below).
+- `npm run dev` to run the Express API and Vite frontend together
 - `npm run build` to create the production bundle
 - `npm start` to serve the production bundle with Express (defaults to port 3000)
 
 The original page imagery is stored locally in `public/images`. The site includes separate `/about/`, `/blog/`, and `/contact/` pages; post detail routes use their WordPress slugs.
 
 The Express server exposes `/api/posts` and `/api/pages` as local endpoints backed by the public WordPress REST API. The Vite development server proxies these endpoints to the same API.
+
+## Marketplace backend
+
+The `/marketplace/` area and homepage product section support general, non-controlled merchandise listings, email/password accounts, up to four product images, product categories, and seller enquiries only. Each listing has a name, GBP price, description, available quantity and a grams/pounds unit. It does not collect payment or offer checkout. Existing travel guides and their WordPress routes remain available.
+
+Products created before category and quantity-unit fields were introduced are not included in the public catalogue; create a new listing with a supported general-merchandise category and unit to publish it.
+
+Configure these environment variables for local development and in the deployment platform:
+
+- `MONGODB_URI`: MongoDB connection string (for example, a MongoDB Atlas database URI).
+- `JWT_SECRET`: a private random secret of at least 32 characters used to sign seven-day, HTTP-only session cookies.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: Cloudinary credentials for product image uploads.
+- `PORT`: optional Express port; defaults to `3000`.
+- `NODE_ENV`: set to `production` in deployment so session cookies are marked secure.
+
+Create a MongoDB database and a Cloudinary account, then copy `.env.example` to `.env` and fill in the values. Never commit `.env` or paste secret values into source files. Seller accounts are created from `/marketplace/login/`; registration is open, and each signed-in account can manage only its own listings. Visitors can browse products without an account. Uploads accept JPEG, PNG, and WebP files up to 5 MB each.
+
+For Vercel, add the MongoDB, JWT, Cloudinary, and marketplace contact values under Project Settings → Environment Variables, then redeploy. The Express function serves the React bundle and `/api/marketplace/*` endpoints; no separate Vite output directory is needed. The marketplace endpoints return a configuration error until their required credentials are set.
 
 ## Deploy to Vercel
 
