@@ -1,7 +1,7 @@
 export const productCategories = [
   "Flower",
-  "Edibles",
   "Vapes",
+  "Edibles",
   "Topicals",
   "Other",
 ];
