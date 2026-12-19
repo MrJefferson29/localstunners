@@ -121,10 +121,10 @@ function Header({ onSearch = () => {}, pageHeader = false, overlay = false, stor
           </>}
       </div>
       <div className="header-main">
-        <a className="brand" href="/" aria-label="Global Cannabis Collective home">
-          <span className="brand-wordmark" aria-label="Global Cannabis Collective">
-            <span>Global</span>
-            <span>Cannabis Collective</span>
+        <a className="brand" href="/" aria-label="CBD Vapes & Hemp-Derived Products Shop home">
+          <span className="brand-wordmark" aria-label="CBD Vapes & Hemp-Derived Products Shop">
+            <span>CBD Vapes &</span>
+            <span>Hemp-Derived Products Shop</span>
           </span>
         </a>
         <nav className={menuOpen ? "primary-nav is-open" : "primary-nav"} aria-label="Primary navigation">
@@ -312,9 +312,9 @@ function Footer({ storefront = false }) {
     <footer className="site-footer" id="footer">
       <div className="footer-main">
         <div className="footer-brand">
-          <a className="footer-wordmark" href="/" aria-label="Global Cannabis Collective home">
-            <span>Global</span>
-            <span>Cannabis Collective</span>
+          <a className="footer-wordmark" href="/" aria-label="CBD Vapes & Hemp-Derived Products Shop home">
+            <span>CBD Vapes &</span>
+            <span>Hemp-Derived Products Shop</span>
           </a>
           <p>{storefront ? "Thoughtful finds from independent sellers, all in one place." : "Destination-focused travel information and practical reader guidance."}</p>
         </div>
@@ -338,7 +338,7 @@ function Footer({ storefront = false }) {
             ) : (
               <>
                 <li><a href="/blog/">Latest travel guides</a></li>
-                <li><a href="/about/">About Local Stunners</a></li>
+                <li><a href="/about/">About CBD Vapes & Hemp-Derived Products Shop</a></li>
               </>
             )}
           </ul>
@@ -366,8 +366,8 @@ function Footer({ storefront = false }) {
       </div>
       <div className="footer-bottom">
         {storefront
-          ? `Copyright © ${new Date().getFullYear()} Global Cannabis Collective. Product enquiries only; no online checkout.`
-          : `Copyright © ${new Date().getFullYear()} Global Cannabis Collective. General information only; laws can change.`}
+          ? `Copyright © ${new Date().getFullYear()} CBD Vapes & Hemp-Derived Products Shop. Product enquiries only; no online checkout.`
+          : `Copyright © ${new Date().getFullYear()} CBD Vapes & Hemp-Derived Products Shop. General information only; laws can change.`}
       </div>
     </footer>
   );
@@ -513,9 +513,8 @@ const siteOrigin = "https://www.localstunners.org";
 const organizationSchema = {
   "@type": "Organization",
   "@id": `${siteOrigin}/#organization`,
-  name: "Local Stunners",
+  name: "CBD Vapes & Hemp-Derived Products Shop",
   url: `${siteOrigin}/`,
-  logo: `${siteOrigin}/images/logo.webp`,
   address: {
     "@type": "PostalAddress",
     addressCountry: "GB",
@@ -576,7 +575,7 @@ function pageSchema(title, description, pathname) {
         "@type": "WebSite",
         "@id": `${siteOrigin}/#website`,
         url: `${siteOrigin}/`,
-        name: "Local Stunners",
+        name: "CBD Vapes & Hemp-Derived Products Shop",
         inLanguage: "en-GB",
         publisher: { "@id": `${siteOrigin}/#organization` },
       },
@@ -661,7 +660,7 @@ function BlogPage({ searchTerm }) {
   return (
     <>
       <section className="archive-heading">
-        <p className="eyebrow">Local Stunners</p>
+        <p className="eyebrow">CBD Vapes & Hemp-Derived Products Shop</p>
         <h1>Blog</h1>
         <p className="archive-description">
           Destination-focused guides to cannabis laws and travel. Regulations can change; confirm current rules
@@ -708,7 +707,7 @@ function ArticlePage({ slug }) {
   useEffect(() => {
     if (!post) {
       if (!loading) {
-        const title = "Article not found | Local Stunners";
+        const title = "Article not found | CBD Vapes & Hemp-Derived Products Shop";
         const description = "This article could not be found.";
         updatePageMetadata({
           title,
@@ -720,7 +719,7 @@ function ArticlePage({ slug }) {
       }
       return;
     }
-    const title = `${stripHtml(post.title.rendered)} | Local Stunners`;
+    const title = `${stripHtml(post.title.rendered)} | CBD Vapes & Hemp-Derived Products Shop`;
     const description = metaDescription(post.excerpt.rendered || post.content.rendered);
     const canonicalPath = `/${post.slug}/`;
     const image = post._embedded?.["wp:featuredmedia"]?.[0]?.source_url;
@@ -834,15 +833,15 @@ function ContactPage() {
     <>
       <section className="inner-page-hero contact-hero">
         <div className="inner-hero-copy">
-          <h1>Contact Local Stunners</h1>
-          <p>LocalStunners.org is based in the United Kingdom and publishes general information about cannabis law and travel.</p>
+          <h1>Contact CBD Vapes & Hemp-Derived Products Shop</h1>
+          <p>CBD Vapes & Hemp-Derived Products Shop is based in the United Kingdom.</p>
         </div>
       </section>
       <section className="contact-main">
         <div className="contact-location">
           <p className="eyebrow">Map</p>
           <h2>Our Location</h2>
-          <p>LocalStunners.org is based in the United Kingdom.</p>
+          <p>CBD Vapes & Hemp-Derived Products Shop is based in the United Kingdom.</p>
           <a className="map-panel" href="https://maps.google.com/?q=United+Kingdom" target="_blank" rel="noreferrer">
             <span>United Kingdom</span>
             <strong>Open in Maps ↗</strong>
@@ -850,14 +849,11 @@ function ContactPage() {
         </div>
         <section className="contact-form" aria-labelledby="contact-form-title">
           <h2 id="contact-form-title">Contact information</h2>
-          <p>
-            No contact inbox has been provided for this site. To protect your privacy, this page does not collect
-            or store messages.
-          </p>
+          <p>Email us at <a href="mailto:cbdhempvapes@gmail.com">cbdhempvapes@gmail.com</a>.</p>
         </section>
       </section>
       <section className="contact-details">
-        <article><span aria-hidden="true">⌖</span><h2>Based in the UK</h2><p>LocalStunners.org is based in the United Kingdom.</p></article>
+        <article><span aria-hidden="true">⌖</span><h2>Based in the UK</h2><p>CBD Vapes & Hemp-Derived Products Shop is based in the United Kingdom.</p></article>
         <article><span aria-hidden="true">ℹ</span><h2>Informational site</h2><p>This website provides general information and is not a legal or professional advisory service.</p></article>
       </section>
       <section className="contact-cta">
@@ -881,20 +877,20 @@ export default function App() {
   useEffect(() => {
     const pageData = {
       "/": {
-        title: "Local Stunners Marketplace | Thoughtful Everyday Finds",
-        description: "Browse independent listings for home, electronics, clothing, books and more. Contact sellers directly about products.",
+        title: "Shop Products Online | CBD Vapes & Hemp-Derived Products Shop",
+        description: "Browse products from independent sellers, compare clear listing details, and contact sellers directly with questions.",
       },
       "/about": {
-        title: "About Local Stunners | Cannabis Law & Travel Information",
-        description: "Learn about Local Stunners, a UK-based publisher of destination-focused cannabis law and travel information.",
+        title: "About CBD Vapes & Hemp-Derived Products Shop | Our Story",
+        description: "Learn about CBD Vapes & Hemp-Derived Products Shop, our marketplace, and the information and services we provide.",
       },
       "/blog": {
-        title: "Cannabis Law & Travel Guides | Local Stunners Blog",
-        description: "Browse destination-focused cannabis law and travel guides. Rules can change; confirm current requirements with official authorities.",
+        title: "Cannabis Law & Travel Guides | CBD Vapes & Hemp-Derived Products Shop",
+        description: "Read destination-focused guides to cannabis laws and travel. Check current requirements with official authorities before travelling.",
       },
       "/contact": {
-        title: "Contact Local Stunners | UK-Based Information Site",
-        description: "Local Stunners is based in the United Kingdom. Contact form availability and current contact details are shown on this page.",
+        title: "Contact CBD Vapes & Hemp-Derived Products Shop",
+        description: "Contact CBD Vapes & Hemp-Derived Products Shop for questions about the site, marketplace listings, or published guides.",
       },
     };
     const data = pageData[pathname];

@@ -146,6 +146,23 @@ export async function listPublicProducts({ limit = 8, search = "", category = ""
   return products.map(publicProduct);
 }
 
+export async function getPublicProduct(id) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  await connectMongo();
+  const product = await Product.findById(id).lean();
+  if (!product || !productCategories.includes(product.category)) return null;
+  return publicProduct(product);
+}
+
+export async function listIndexableProducts() {
+  await connectMongo();
+  const products = await Product.find({ category: { $in: productCategories } })
+    .sort({ updatedAt: -1 })
+    .limit(50_000)
+    .lean();
+  return products.map(publicProduct);
+}
+
 function parseKeptImageIds(value) {
   if (value === undefined) return [];
   let imageIds;

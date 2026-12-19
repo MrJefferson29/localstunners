@@ -13,14 +13,11 @@ export function ProductCard({ product, compact = false }) {
         {image
           ? <img src={image.url} alt={product.name} loading="lazy" />
           : <span aria-hidden="true">Photo coming soon</span>}
-        {product.quantity === 0 && <span className="market-sold-out">Unavailable</span>}
       </a>
       <div className="market-product-copy">
         <div className="market-product-labels">
           <span className="market-category-label">{product.category || "Other"}</span>
-          <span className={`market-stock${product.quantity === 0 ? " is-unavailable" : ""}`}>
-            {product.quantity > 0 ? `${formatProductQuantity(product)} available` : "Unavailable"}
-          </span>
+          <span className="market-stock">{formatProductQuantity(product)}</span>
         </div>
         <h2><a href={`/marketplace/${product.id}/`}>{product.name}</a></h2>
         <p className="market-price">{money.format(product.price)}</p>

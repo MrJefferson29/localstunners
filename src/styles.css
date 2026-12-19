@@ -81,26 +81,33 @@ textarea:focus-visible {
 
 .brand-wordmark,
 .market-wordmark {
+  position: relative;
   display: inline-grid;
   justify-items: start;
+  gap: 4px;
+  border-left: 3px solid var(--green);
+  padding: 3px 0 3px 10px;
   color: #173a2d;
   font-family: var(--heading);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
   text-transform: uppercase;
 }
 
 .brand-wordmark > span:first-child,
 .market-wordmark > span:first-child {
-  font-size: 17px;
-  letter-spacing: 0.16em;
+  color: #315a3d;
+  font-size: 15px;
+  letter-spacing: 0.14em;
 }
 
 .brand-wordmark > span:last-child,
 .market-wordmark > span:last-child {
-  margin-top: 4px;
-  font-size: 10px;
-  letter-spacing: 0.13em;
+  color: #526457;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  white-space: nowrap;
 }
 
 .primary-nav {
@@ -683,27 +690,34 @@ textarea:focus-visible {
 
 .footer-wordmark,
 .market-footer-brand {
+  position: relative;
   display: inline-grid;
   justify-items: start;
+  gap: 4px;
+  border-left: 3px solid var(--green);
+  padding: 3px 0 3px 10px;
   color: #173a2d;
   font-family: var(--heading);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
   text-decoration: none;
   text-transform: uppercase;
 }
 
 .footer-wordmark > span:first-child,
 .market-footer-brand > span:first-child {
-  font-size: 17px;
-  letter-spacing: 0.16em;
+  color: #315a3d;
+  font-size: 15px;
+  letter-spacing: 0.14em;
 }
 
 .footer-wordmark > span:last-child,
 .market-footer-brand > span:last-child {
-  margin-top: 4px;
-  font-size: 10px;
-  letter-spacing: 0.13em;
+  color: #526457;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  white-space: nowrap;
 }
 
 .footer-brand p {
@@ -1631,11 +1645,11 @@ textarea:focus-visible {
     }
 
     .market-wordmark > span:first-child {
-      font-size: 15px;
+      font-size: 14px;
     }
 
     .market-wordmark > span:last-child {
-      font-size: 9px;
+      font-size: 8px;
     }
 
     .market-header nav {
@@ -1673,11 +1687,11 @@ textarea:focus-visible {
     }
 
     .market-wordmark > span:first-child {
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .market-wordmark > span:last-child {
-      font-size: 8px;
+      font-size: 7px;
     }
 
     .market-header nav {
@@ -3761,11 +3775,11 @@ body {
   }
 
   .site-header .brand-wordmark > span:first-child {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .site-header .brand-wordmark > span:last-child {
-    font-size: 9px;
+    font-size: 8px;
   }
 
   .site-header .primary-nav {
@@ -3887,11 +3901,11 @@ body {
   }
 
   .site-header .brand-wordmark > span:first-child {
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .site-header .brand-wordmark > span:last-child {
-    font-size: 8px;
+    font-size: 7px;
   }
 
   .home-shell {

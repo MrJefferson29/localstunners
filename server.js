@@ -2,10 +2,10 @@ import express from "express";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import marketplaceRouter from "./marketplace.js";
-import { listPublicProducts } from "./marketplace.js";
+import marketplaceRouter, { getPublicProduct, listIndexableProducts, listPublicProducts } from "./marketplace.js";
 import { productCategories } from "./product-categories.js";
 import { countryFlag, countryOptions } from "./country-options.js";
+import { createTelegramInquiryUrl } from "./product-inquiry.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -26,20 +26,20 @@ let htmlTemplate;
 
 const staticPages = {
   "/": {
-    title: "Local Stunners Marketplace | Thoughtful Everyday Finds",
-    description: "Browse independent listings for home, electronics, clothing, books and more. Contact sellers directly about products.",
+    title: "Shop Products Online | CBD Vapes & Hemp-Derived Products Shop",
+    description: "Browse products from independent sellers, compare clear listing details, and contact sellers directly with questions.",
   },
   "/about/": {
-    title: "About Local Stunners | Cannabis Law & Travel Information",
-    description: "Learn about Local Stunners, a UK-based publisher of destination-focused cannabis law and travel information.",
+    title: "About CBD Vapes & Hemp-Derived Products Shop | Our Story",
+    description: "Learn about CBD Vapes & Hemp-Derived Products Shop, our marketplace, and the information and services we provide.",
   },
   "/blog/": {
-    title: "Cannabis Law & Travel Guides | Local Stunners Blog",
-    description: "Browse destination-focused cannabis law and travel guides. Rules can change; confirm current requirements with official authorities.",
+    title: "Cannabis Law & Travel Guides | CBD Vapes & Hemp-Derived Products Shop",
+    description: "Read destination-focused guides to cannabis laws and travel. Check current requirements with official authorities before travelling.",
   },
   "/contact/": {
-    title: "Contact Local Stunners | UK-Based Information Site",
-    description: "Local Stunners is based in the United Kingdom. Contact information and the status of the site's contact form are shown here.",
+    title: "Contact CBD Vapes & Hemp-Derived Products Shop",
+    description: "Contact CBD Vapes & Hemp-Derived Products Shop for questions about the site, marketplace listings, or published guides.",
   },
 };
 
@@ -167,9 +167,8 @@ function organizationSchema() {
   return {
     "@type": "Organization",
     "@id": `${siteOrigin}/#organization`,
-    name: "Local Stunners",
+    name: "CBD Vapes & Hemp-Derived Products Shop",
     url: `${siteOrigin}/`,
-    logo: `${siteOrigin}/images/logo.webp`,
     address: { "@type": "PostalAddress", addressCountry: "GB" },
   };
 }
@@ -191,7 +190,7 @@ function pageStructuredData(title, description, canonical, pageType = "WebPage")
         "@type": "WebSite",
         "@id": `${siteOrigin}/#website`,
         url: `${siteOrigin}/`,
-        name: "Local Stunners",
+        name: "CBD Vapes & Hemp-Derived Products Shop",
         inLanguage: "en-GB",
         publisher: { "@id": `${siteOrigin}/#organization` },
       },
@@ -215,6 +214,65 @@ function pageStructuredData(title, description, canonical, pageType = "WebPage")
       },
     ],
   };
+}
+
+function productStructuredData(product, canonical) {
+  const graph = pageStructuredData(product.name, product.description, canonical)["@graph"];
+  const breadcrumbs = graph.find((item) => item["@type"] === "BreadcrumbList");
+  breadcrumbs.itemListElement.push(
+    { "@type": "ListItem", position: 2, name: "Marketplace", item: `${siteOrigin}/marketplace/` },
+    { "@type": "ListItem", position: 3, name: product.name, item: canonical },
+  );
+  const productSchema = {
+    "@type": "Product",
+    "@id": `${canonical}#product`,
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    url: canonical,
+    offers: {
+      "@type": "Offer",
+      url: canonical,
+      priceCurrency: "GBP",
+      price: product.price.toFixed(2),
+    },
+  };
+  if (product.images.length) productSchema.image = product.images.map((image) => image.url);
+  productSchema.additionalProperty = [{
+    "@type": "PropertyValue",
+    name: "Quantity per listed price",
+    value: `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format(product.quantity)} ${product.quantityUnit}`,
+  }];
+  graph.push(productSchema);
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
+function marketplaceStructuredData(products, title, description, canonical) {
+  const graph = pageStructuredData(title, description, canonical, "CollectionPage")["@graph"];
+  graph.push({
+    "@type": "ItemList",
+    itemListElement: products.map((product, index) => {
+      const url = `${siteOrigin}/marketplace/${encodeURIComponent(product.id)}/`;
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        url,
+        item: {
+          "@type": "Product",
+          name: product.name,
+          category: product.category,
+          url,
+          ...(product.images.length ? { image: product.images.map((image) => image.url) } : {}),
+          offers: {
+            "@type": "Offer",
+            priceCurrency: "GBP",
+            price: product.price.toFixed(2),
+          },
+        },
+      };
+    }),
+  });
+  return { "@context": "https://schema.org", "@graph": graph };
 }
 
 function articleStructuredData(post, canonical) {
@@ -255,7 +313,7 @@ function renderNavigation(storefront = false) {
   const links = storefront
     ? '<a href="/">Home</a><a href="/marketplace/">Shop all</a><a href="/about/">About</a><a href="/blog/">Travel guides</a><a href="/contact/">Contact</a>'
     : '<a href="/">Home</a><a href="/blog/">Explore Guides</a><a href="/marketplace/">Marketplace</a><a href="/about/">About</a><a href="/blog/">Travel information</a><a href="/contact/">Contact</a>';
-  return `<header class="site-header" id="top"><div class="header-utility">${utility}</div><div class="header-main"><a class="brand" href="/" aria-label="Global Cannabis Collective home"><span class="brand-wordmark" aria-label="Global Cannabis Collective"><span>Global</span><span>Cannabis Collective</span></span></a><nav class="primary-nav" aria-label="Primary navigation">${links}</nav><div class="header-actions"><form class="header-search" role="search"><label class="visually-hidden" for="site-search">${searchLabel}</label><input id="site-search" type="search" placeholder="${searchPlaceholder}"><button class="search-toggle" type="button" aria-label="Search"><span aria-hidden="true">⌕</span></button></form><button class="menu-toggle" type="button" aria-label="Open menu"><span></span><span></span><span></span></button></div></div></header>`;
+  return `<header class="site-header" id="top"><div class="header-utility">${utility}</div><div class="header-main"><a class="brand" href="/" aria-label="CBD Vapes &amp; Hemp-Derived Products Shop home"><span class="brand-wordmark" aria-label="CBD Vapes &amp; Hemp-Derived Products Shop"><span>CBD Vapes &amp;</span><span>Hemp-Derived Products Shop</span></span></a><nav class="primary-nav" aria-label="Primary navigation">${links}</nav><div class="header-actions"><form class="header-search" role="search"><label class="visually-hidden" for="site-search">${searchLabel}</label><input id="site-search" type="search" placeholder="${searchPlaceholder}"><button class="search-toggle" type="button" aria-label="Search"><span aria-hidden="true">⌕</span></button></form><button class="menu-toggle" type="button" aria-label="Open menu"><span></span><span></span><span></span></button></div></div></header>`;
 }
 
 function renderPostCards(posts) {
@@ -278,8 +336,28 @@ function renderMarketplaceCards(products) {
     const description = product.description.length > 150
       ? `${product.description.slice(0, 147).trimEnd()}…`
       : product.description;
-    return `<article class="market-product-card is-compact"><a href="${url}" class="market-product-image">${image ? `<img src="${escapeHtml(image.url)}" alt="${escapeHtml(product.name)}" loading="lazy">` : "<span>Photo coming soon</span>"}${product.quantity === 0 ? '<span class="market-sold-out">Unavailable</span>' : ""}</a><div class="market-product-copy"><div class="market-product-labels"><span class="market-category-label">${escapeHtml(product.category)}</span><span class="market-stock${product.quantity === 0 ? " is-unavailable" : ""}">${product.quantity > 0 ? `${escapeHtml(quantity)} available` : "Unavailable"}</span></div><h2><a href="${url}">${escapeHtml(product.name)}</a></h2><p class="market-price">${currency.format(product.price)}</p><p class="market-product-description">${escapeHtml(description)}</p><a class="market-text-link" href="${url}">View product <span aria-hidden="true">→</span></a></div></article>`;
+    return `<article class="market-product-card is-compact"><a href="${url}" class="market-product-image">${image ? `<img src="${escapeHtml(image.url)}" alt="${escapeHtml(product.name)}" loading="lazy">` : "<span>Photo coming soon</span>"}</a><div class="market-product-copy"><div class="market-product-labels"><span class="market-category-label">${escapeHtml(product.category)}</span><span class="market-stock">${escapeHtml(quantity)}</span></div><h2><a href="${url}">${escapeHtml(product.name)}</a></h2><p class="market-price">${currency.format(product.price)}</p><p class="market-product-description">${escapeHtml(description)}</p><a class="market-text-link" href="${url}">View product <span aria-hidden="true">→</span></a></div></article>`;
   }).join("")}</div>`;
+}
+
+function renderMarketplaceDetail(product) {
+  const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+  const quantity = `${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format(product.quantity)} ${product.quantityUnit}`;
+  const productPath = `/marketplace/${encodeURIComponent(product.id)}/`;
+  const productUrl = `${siteOrigin}${productPath}`;
+  const inquiry = createTelegramInquiryUrl(product, productUrl);
+  const images = product.images.length
+    ? `<div class="market-detail-image"><img src="${escapeHtml(product.images[0].url)}" alt="${escapeHtml(product.name)}"></div>${product.images.length > 1 ? `<div class="market-thumbnails" aria-label="Product images">${product.images.map((image, index) => `<span><img src="${escapeHtml(image.url)}" alt="${escapeHtml(product.name)} image ${index + 1}" loading="lazy"></span>`).join("")}</div>` : ""}`
+    : '<div class="market-detail-image"><span>No image</span></div>';
+  return `<main class="market-main"><a class="market-back-link" href="/marketplace/">← Back to products</a><article class="market-detail"><div class="market-gallery">${images}</div><div class="market-detail-copy"><p class="market-eyebrow">${escapeHtml(product.category)}</p><h1>${escapeHtml(product.name)}</h1><p class="market-detail-price">${currency.format(product.price)}</p><p class="market-stock">${escapeHtml(quantity)}</p><div class="market-description"><p>${escapeHtml(product.description)}</p></div><a class="market-button" href="${escapeHtml(inquiry)}">Enquire about this item <span aria-hidden="true">→</span></a><p class="market-no-checkout">Telegram will open with the product details ready to send.</p></div></article></main>`;
+}
+
+function renderMarketplaceCatalog(products, { category = "", search = "" } = {}) {
+  const cards = products.length
+    ? renderMarketplaceCards(products)
+    : `<div class="market-empty"><h3>${category || search ? "No matching products" : "The shelves are waiting."}</h3><p>${category || search ? "Try another search or category." : "Check back soon for new listings."}</p></div>`;
+  const sectionName = category || "Explore products";
+  return `${renderNavigation(true)}<main class="market-main"><section class="market-hero"><p class="market-eyebrow">CBD VAPES &amp; HEMP-DERIVED PRODUCTS SHOP</p><h1>Discover useful things, thoughtfully listed.</h1><p>Browse independent sellers across our product categories.</p></section><section class="market-catalog" aria-labelledby="market-catalog-title"><div class="market-category-heading"><div><p class="market-eyebrow">Explore the collection</p><h2>Shop by category</h2></div></div>${renderProductCategories()}<div class="market-section-heading"><div><p class="market-eyebrow">${escapeHtml(category || (search ? "Search results" : "Thoughtfully listed"))}</p><h2 id="market-catalog-title">${escapeHtml(sectionName)}</h2></div><form class="market-search" role="search" action="/marketplace/"><label class="visually-hidden" for="market-search">Search products</label><input id="market-search" type="search" name="search" value="${escapeHtml(search)}" placeholder="Search products"><button type="submit">Search</button></form></div>${cards}<p class="market-no-checkout">Listings are for enquiry only. No checkout or payment is collected on this site.</p></section></main>`;
 }
 
 function renderProductCategories() {
@@ -330,13 +408,13 @@ function renderPageContent(pathname, data) {
     return `${renderNavigation(true)}<main class="home-shell"><section class="home-banner" aria-labelledby="hero-title"><div class="home-banner-copy"><p class="eyebrow">Thoughtful finds from independent sellers</p><h1 id="hero-title">Good things, found here.</h1><p>Browse practical everyday goods, discover new favourites, and ask sellers directly for more details.</p><a href="/marketplace/" class="banner-link">Explore all products <span aria-hidden="true">→</span></a></div></section><section class="market-catalog home-market-catalog"><div class="market-category-heading"><div><p class="market-eyebrow">Find something you’ll love</p><h2>Shop by category</h2></div><a class="market-text-link" href="/marketplace/">Browse all products <span aria-hidden="true">→</span></a></div>${renderProductCategories()}<div class="market-home-products-heading"><div><p class="market-eyebrow">The latest finds</p><h2>Featured products</h2></div></div>${products}<a class="market-button home-market-link" href="/marketplace/">Browse the marketplace <span aria-hidden="true">→</span></a></section><section class="home-guide-note"><p>Looking for travel information?</p><a href="/blog/">Explore our destination guides <span aria-hidden="true">→</span></a></section></main>`;
   }
   if (pathname === "/about/") {
-    return `${renderNavigation()}<main class="inner-page"><section class="about-story-page"><div class="about-story-copy"><p class="eyebrow">Our Story</p><h1>Destination Information on Cannabis Laws and Travel</h1><p>LocalStunners.org is based in the United Kingdom and publishes destination-focused information about cannabis laws and travel. Regulations differ between countries and can change, so readers should verify current requirements with official authorities before making decisions.</p></div></section><section class="about-mission"><div class="about-mission-copy"><h2>Our Mission</h2><p>Our aim is to make information about cannabis laws and travel easier to understand. Use these guides as a starting point and consult current official sources for the rules that apply to you.</p></div></section></main>`;
+    return `${renderNavigation()}<main class="inner-page"><section class="about-story-page"><div class="about-story-copy"><p class="eyebrow">Our Story</p><h1>Destination Information on Cannabis Laws and Travel</h1><p>CBD Vapes &amp; Hemp-Derived Products Shop is based in the United Kingdom and publishes destination-focused information about cannabis laws and travel. Regulations differ between countries and can change, so readers should verify current requirements with official authorities before making decisions.</p></div></section><section class="about-mission"><div class="about-mission-copy"><h2>Our Mission</h2><p>Our aim is to make information about cannabis laws and travel easier to understand. Use these guides as a starting point and consult current official sources for the rules that apply to you.</p></div></section></main>`;
   }
   if (pathname === "/blog/") {
-    return `${renderNavigation()}<main class="inner-page"><section class="archive-heading"><p class="eyebrow">Local Stunners</p><h1>Blog</h1><p class="archive-description">Destination-focused guides to cannabis laws and travel. Regulations can change; confirm current rules with official authorities before travelling.</p></section><section class="posts-section inner-posts">${renderPostCards(data.posts)}</section></main>`;
+    return `${renderNavigation()}<main class="inner-page"><section class="archive-heading"><p class="eyebrow">CBD Vapes &amp; Hemp-Derived Products Shop</p><h1>Blog</h1><p class="archive-description">Destination-focused guides to cannabis laws and travel. Regulations can change; confirm current rules with official authorities before travelling.</p></section><section class="posts-section inner-posts">${renderPostCards(data.posts)}</section></main>`;
   }
   if (pathname === "/contact/") {
-    return `${renderNavigation()}<main class="inner-page"><section class="inner-page-hero"><h1>Contact Local Stunners</h1><p>LocalStunners.org is based in the United Kingdom and publishes general information about cannabis law and travel.</p></section><section class="contact-main"><div><h2>Our Location</h2><p>LocalStunners.org is based in the United Kingdom.</p></div><div class="contact-form"><h2>Contact information</h2><p>No contact inbox has been provided for this site. This page does not collect or store messages.</p></div></section></main>`;
+    return `${renderNavigation()}<main class="inner-page"><section class="inner-page-hero"><h1>Contact CBD Vapes &amp; Hemp-Derived Products Shop</h1><p>CBD Vapes &amp; Hemp-Derived Products Shop is based in the United Kingdom.</p></section><section class="contact-main"><div><h2>Our Location</h2><p>CBD Vapes &amp; Hemp-Derived Products Shop is based in the United Kingdom.</p></div><div class="contact-form"><h2>Contact information</h2><p>Email us at <a href="mailto:cbdhempvapes@gmail.com">cbdhempvapes@gmail.com</a>.</p></div></section></main>`;
   }
   if (data.post) return renderArticle(data.post);
   return `<main><h1>Page not found</h1><p>The page you requested could not be found.</p><p><a href="/">Return to the homepage</a></p></main>`;
@@ -350,14 +428,30 @@ function renderHtmlDocument(template, { title, description, canonical, robots, s
   const initialContentScript = initialData
     ? `<script>window.__INITIAL_CONTENT__=${JSON.stringify(initialData).replace(/</g, "\\u003c")};</script>`
     : "";
+  const graph = schema["@graph"] || [];
+  const product = graph.find((item) => item["@type"] === "Product");
+  const offer = product?.offers;
+  const openGraphType = graph.some((item) => item["@type"] === "BlogPosting")
+    ? "article"
+    : product
+      ? "product"
+      : "website";
   const head = [
     `<link rel="canonical" href="${escapeHtml(canonical)}">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
-    `<meta property="og:type" content="${schema["@graph"]?.some((item) => item["@type"] === "BlogPosting") ? "article" : "website"}">`,
+    '<meta property="og:site_name" content="CBD Vapes &amp; Hemp-Derived Products Shop">',
+    '<meta property="og:locale" content="en_GB">',
+    `<meta property="og:type" content="${openGraphType}">`,
     `<meta property="og:url" content="${escapeHtml(canonical)}">`,
-    `<meta property="og:image" content="${escapeHtml(image || `${siteOrigin}/images/logo.webp`)}">`,
+    ...(image ? [`<meta property="og:image" content="${escapeHtml(image)}">`] : []),
     `<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}">`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}">`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}">`,
+    ...(product && offer ? [
+      `<meta property="product:price:amount" content="${escapeHtml(offer.price)}">`,
+      `<meta property="product:price:currency" content="${escapeHtml(offer.priceCurrency)}">`,
+    ] : []),
     initialContentScript,
     `<script id="structured-data" type="application/ld+json">${safeSchema}</script>`,
   ].join("");
@@ -380,23 +474,106 @@ async function renderSearchPage(request, response) {
 
   let pathname = originalPath || "/";
   if (pathname.startsWith("/marketplace")) {
-    const metadata = {
-      title: "Marketplace | Local Stunners",
-      description: "Browse products and manage your marketplace listings.",
-    };
-    const canonical = `${siteOrigin}${pathname}`;
     const template = htmlTemplate ?? await readFile(path.join(buildDir, "index.html"), "utf8");
     htmlTemplate = template;
-    response
-      .set("Cache-Control", "no-store")
-      .type("html")
-      .send(renderHtmlDocument(template, {
-        ...metadata,
-        canonical,
-        robots: "noindex,follow",
-        schema: pageStructuredData(metadata.title, metadata.description, canonical),
-        content: "",
-      }));
+    const routePath = pathname.replace(/\/+$/, "") || "/marketplace";
+    const hasFilters = typeof request.query.search === "string" || typeof request.query.category === "string";
+    let statusCode = 200;
+    let robots = "noindex,follow";
+    let canonical = routePath === "/marketplace"
+      ? `${siteOrigin}/marketplace/`
+      : `${siteOrigin}${pathname}`;
+    let metadata = {
+      title: "Marketplace | CBD Vapes & Hemp-Derived Products Shop",
+      description: "Browse product listings from independent sellers and contact them directly with product enquiries.",
+    };
+    let content = "";
+    let schema = pageStructuredData(metadata.title, metadata.description, canonical);
+    let image;
+
+    if (routePath === "/marketplace") {
+      try {
+        const category = typeof request.query.category === "string" ? request.query.category.trim() : "";
+        const search = typeof request.query.search === "string" ? request.query.search.trim().slice(0, 100) : "";
+        const products = await listPublicProducts({ limit: 60, category, search });
+        content = renderMarketplaceCatalog(products, { category, search });
+        if (category) metadata = {
+          title: `${category} Products | CBD Vapes & Hemp-Derived Products Shop`,
+          description: `Browse ${category.toLowerCase()} listings from independent sellers on CBD Vapes & Hemp-Derived Products Shop.`,
+        };
+        schema = marketplaceStructuredData(products, metadata.title, metadata.description, canonical);
+        if (!hasFilters) robots = "index,follow";
+      } catch (error) {
+        console.error("Could not pre-render marketplace:", error.message);
+        statusCode = error.status === 400 ? 404 : 503;
+        metadata = {
+          title: statusCode === 404 ? "Category Not Found | CBD Vapes & Hemp-Derived Products Shop" : "Marketplace Temporarily Unavailable | CBD Vapes & Hemp-Derived Products Shop",
+          description: statusCode === 404 ? "This product category is not available." : "Marketplace listings are temporarily unavailable.",
+        };
+        content = `<main class="market-main"><div class="market-empty"><h1>${escapeHtml(metadata.title)}</h1><p>${escapeHtml(metadata.description)}</p></div></main>`;
+        schema = pageStructuredData(metadata.title, metadata.description, canonical);
+      }
+    } else if (routePath === "/marketplace/login" || routePath === "/marketplace/manage") {
+      metadata = {
+        title: `${routePath.endsWith("/login") ? "Seller Sign In" : "Manage Listings"} | CBD Vapes & Hemp-Derived Products Shop`,
+        description: "Seller account tools for managing marketplace listings.",
+      };
+      content = `${renderNavigation(true)}<main class="market-main"><p class="market-state">Loading seller tools…</p></main>`;
+      schema = pageStructuredData(metadata.title, metadata.description, canonical);
+    } else {
+      const productMatch = routePath.match(/^\/marketplace\/([a-f\d]{24})$/i);
+      if (productMatch) {
+        try {
+          const product = await getPublicProduct(productMatch[1]);
+          if (!product) {
+            statusCode = 404;
+            metadata = {
+              title: "Product Not Found | CBD Vapes & Hemp-Derived Products Shop",
+              description: "This product listing is no longer available.",
+            };
+            schema = pageStructuredData(metadata.title, metadata.description, canonical);
+          } else {
+            canonical = `${siteOrigin}/marketplace/${encodeURIComponent(product.id)}/`;
+            metadata = {
+              title: `${product.name} | CBD Vapes & Hemp-Derived Products Shop`,
+              description: postDescription({ excerpt: { rendered: product.description } }),
+            };
+            content = renderMarketplaceDetail(product);
+            image = product.images[0]?.url;
+            robots = "index,follow";
+            schema = productStructuredData(product, canonical);
+          }
+        } catch (error) {
+          console.error("Could not pre-render marketplace product:", error.message);
+          statusCode = 503;
+          metadata = {
+            title: "Product Temporarily Unavailable | CBD Vapes & Hemp-Derived Products Shop",
+            description: "This product listing is temporarily unavailable.",
+          };
+          schema = pageStructuredData(metadata.title, metadata.description, canonical);
+        }
+      } else {
+        statusCode = 404;
+        metadata = {
+          title: "Page Not Found | CBD Vapes & Hemp-Derived Products Shop",
+          description: "The requested marketplace page could not be found.",
+        };
+        content = `${renderNavigation(true)}<main class="market-main"><div class="market-empty"><h1>Page not found</h1><a class="market-button" href="/marketplace/">Browse products</a></div></main>`;
+        schema = pageStructuredData(metadata.title, metadata.description, canonical);
+      }
+    }
+
+    const cacheControl = statusCode === 200 && robots === "index,follow"
+      ? "public, max-age=60, stale-while-revalidate=300"
+      : "no-store";
+    response.status(statusCode).set("Cache-Control", cacheControl).type("html").send(renderHtmlDocument(template, {
+      ...metadata,
+      canonical,
+      robots,
+      schema,
+      image,
+      content,
+    }));
     return;
   }
 
@@ -437,7 +614,7 @@ async function renderSearchPage(request, response) {
       if (!contentData.post) statusCode = 404;
       else {
         metadata = {
-          title: `${postTitle(contentData.post)} | Local Stunners`,
+          title: `${postTitle(contentData.post)} | CBD Vapes & Hemp-Derived Products Shop`,
           description: postDescription(contentData.post),
         };
         contentData.initialData = {
@@ -450,7 +627,7 @@ async function renderSearchPage(request, response) {
   }
 
   if (!metadata) {
-    metadata = { title: "Page not found | Local Stunners", description: "The page you requested could not be found." };
+    metadata = { title: "Page not found | CBD Vapes & Hemp-Derived Products Shop", description: "The page you requested could not be found." };
   }
 
   const isArticle = Boolean(contentData.post);
@@ -542,27 +719,29 @@ app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });
 });
 
-app.get("/sitemap.xml", async (_request, response, next) => {
+app.get("/sitemap.xml", async (_request, response) => {
   try {
     const result = await fetchWordPressJson("posts", { per_page: "100", page: "1" });
-    if (result.total > 49_990) {
-      throw new Error("The number of published posts exceeds the supported sitemap limit.");
-    }
     const allPosts = [...result.data];
     for (let page = 2; page <= result.totalPages; page += 1) {
       const nextPage = await fetchWordPressJson("posts", { per_page: "100", page: String(page) });
       allPosts.push(...nextPage.data);
     }
+    const products = await listIndexableProducts();
 
     const urls = [
       `${siteOrigin}/`,
       `${siteOrigin}/about/`,
       `${siteOrigin}/blog/`,
       `${siteOrigin}/contact/`,
+      `${siteOrigin}/marketplace/`,
     ];
     const archivePages = Math.ceil(result.total / 10);
     for (let page = 2; page <= archivePages; page += 1) {
       urls.push(`${siteOrigin}/blog/?page=${page}`);
+    }
+    if (urls.length + allPosts.length + products.length > 50_000) {
+      throw new Error("The number of indexable pages exceeds the supported sitemap limit.");
     }
 
     const entries = [
@@ -576,13 +755,23 @@ app.get("/sitemap.xml", async (_request, response, next) => {
           : "";
         return `<url><loc>${escapeHtml(url)}</loc>${lastmod}</url>`;
       }),
+      ...products.map((product) => {
+        const url = `${siteOrigin}/marketplace/${encodeURIComponent(product.id)}/`;
+        const timestamp = product.updatedAt && Number.isFinite(Date.parse(product.updatedAt))
+          ? `<lastmod>${new Date(product.updatedAt).toISOString()}</lastmod>`
+          : "";
+        return `<url><loc>${escapeHtml(url)}</loc>${timestamp}</url>`;
+      }),
     ];
     response
       .set("Cache-Control", "public, max-age=3600")
       .type("application/xml")
       .send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join("")}</urlset>`);
   } catch (error) {
-    next(error);
+    console.error("Could not generate sitemap:", error.message);
+    response.status(Number.isInteger(error?.status) ? error.status : 502)
+      .type("text")
+      .send("Sitemap is temporarily unavailable.");
   }
 });
 
@@ -624,5 +813,5 @@ app.use((error, _request, response, _next) => {
 });
 
 app.listen(port, () => {
-  console.log(`Local Stunners is listening on port ${port}`);
+  console.log(`CBD Vapes & Hemp-Derived Products Shop is listening on port ${port}`);
 });

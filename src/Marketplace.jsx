@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { productCategories, quantityUnits } from "../product-categories.js";
+import { createTelegramInquiryUrl } from "../product-inquiry.js";
 import { formatProductQuantity, ProductCard } from "./ProductCard.jsx";
 import ProductCategoryTiles from "./ProductCategoryTiles.jsx";
 
 const apiBase = "/api/marketplace";
 const money = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const quantityNumber = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
-const enquiryEmail = "globalcamabiscollective@gmail.com";
 
 async function requestApi(path, options = {}) {
   const response = await fetch(`${apiBase}${path}`, {
@@ -23,9 +23,9 @@ function MarketplaceHeader({ user, onLogout }) {
   return (
     <header className="market-header">
       <a className="market-brand" href="/marketplace/">
-        <span className="market-wordmark" aria-label="Global Cannabis Collective">
-          <span>Global</span>
-          <span>Cannabis Collective</span>
+        <span className="market-wordmark" aria-label="CBD Vapes & Hemp-Derived Products Shop">
+          <span>CBD Vapes &</span>
+          <span>Hemp-Derived Products Shop</span>
         </span>
         <span>Marketplace</span>
       </a>
@@ -149,6 +149,10 @@ function ProductDetail({ productId }) {
     return () => { active = false; };
   }, [productId]);
 
+  useEffect(() => {
+    if (product) document.title = `${product.name} | CBD Vapes & Hemp-Derived Products Shop`;
+  }, [product]);
+
   if (loading) return <main className="market-main"><p className="market-state">Loading product…</p></main>;
   if (error || !product) {
     return (
@@ -164,25 +168,7 @@ function ProductDetail({ productId }) {
 
   const image = product.images[selectedImage];
   const productUrl = new URL(`/marketplace/${encodeURIComponent(product.id)}/`, window.location.origin).href;
-  const enquirySubject = `Product enquiry: ${product.name}`;
-  const enquiryBody = [
-    "Hello Global Cannabis Collective,",
-    "",
-    "I am interested in purchasing this product:",
-    `Product: ${product.name}`,
-    `Category: ${product.category}`,
-    `Price: ${money.format(product.price)}`,
-    `Quantity listed: ${formatProductQuantity(product)}`,
-    `Description: ${product.description}`,
-    "Quantity I am interested in: [Enter quantity]",
-    `Product link: ${productUrl}`,
-    "",
-    "Please let me know about availability and the next steps.",
-    "",
-    "My name: [Enter your name]",
-    "My location: [Enter your city and country]",
-  ].join("\n");
-  const enquiryHref = `mailto:${enquiryEmail}?subject=${encodeURIComponent(enquirySubject)}&body=${encodeURIComponent(enquiryBody)}`;
+  const enquiryHref = createTelegramInquiryUrl(product, productUrl);
 
   return (
     <main className="market-main">
@@ -213,16 +199,10 @@ function ProductDetail({ productId }) {
           <p className="market-eyebrow">{product.category}</p>
           <h1>{product.name}</h1>
           <p className="market-detail-price">{money.format(product.price)}</p>
-          <p className={`market-stock${product.quantity === 0 ? " is-unavailable" : ""}`}>
-            {product.quantity > 0 ? `${formatProductQuantity(product)} available` : "Currently unavailable"}
-          </p>
+          <p className="market-stock">{formatProductQuantity(product)}</p>
           <div className="market-description">{product.description}</div>
-          {product.quantity > 0 ? (
-            <a className="market-button" href={enquiryHref}>Enquire about this item <span aria-hidden="true">→</span></a>
-          ) : (
-            <p className="market-unavailable-note">This item is currently unavailable.</p>
-          )}
-          <p className="market-no-checkout">Your email app will open with the product details ready to send.</p>
+          <a className="market-button" href={enquiryHref}>Enquire about this item <span aria-hidden="true">→</span></a>
+          <p className="market-no-checkout">Telegram will open with the product details ready to send.</p>
         </div>
       </article>
     </main>
@@ -478,12 +458,12 @@ export default function Marketplace({ pathname }) {
 
   useEffect(() => {
     document.title = isLogin
-      ? "Seller Sign In | Local Stunners Marketplace"
+      ? "Seller Sign In | CBD Vapes & Hemp-Derived Products Shop"
       : isManage
-        ? "Your Listings | Local Stunners Marketplace"
+        ? "Your Listings | CBD Vapes & Hemp-Derived Products Shop"
         : productId
-          ? "Product Details | Local Stunners Marketplace"
-          : "Marketplace | Local Stunners";
+          ? "Product | CBD Vapes & Hemp-Derived Products Shop"
+          : "Marketplace | CBD Vapes & Hemp-Derived Products Shop";
     requestApi("/auth/me")
       .then(({ user: currentUser }) => setUser(currentUser))
       .catch(() => setUser(null))
@@ -517,9 +497,9 @@ export default function Marketplace({ pathname }) {
               ? <ProductListing />
               : <main className="market-main"><div className="market-empty"><h1>Page not found</h1><a className="market-button" href="/marketplace/">Browse products</a></div></main>}
       <footer className="market-footer">
-        <a className="market-footer-brand" href="/" aria-label="Global Cannabis Collective home">
-          <span>Global</span>
-          <span>Cannabis Collective</span>
+        <a className="market-footer-brand" href="/" aria-label="CBD Vapes & Hemp-Derived Products Shop home">
+          <span>CBD Vapes &</span>
+          <span>Hemp-Derived Products Shop</span>
         </a>
         <span>Marketplace · Product enquiries only · No online checkout</span>
         <nav aria-label="Footer navigation">

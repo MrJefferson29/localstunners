@@ -1,4 +1,4 @@
-# Local Stunners recreation
+# CBD Vapes & Hemp-Derived Products Shop
 
 React frontend with an Express server for production static files and a local proxy for the site's public WordPress REST API.
 
@@ -16,7 +16,7 @@ The Express server exposes `/api/posts` and `/api/pages` as local endpoints back
 
 ## Marketplace backend
 
-The `/marketplace/` area and homepage product section support general, non-controlled merchandise listings, email/password accounts, up to four product images, product categories, and seller enquiries only. Each listing has a name, GBP price, description, available quantity and a grams/pounds unit. It does not collect payment or offer checkout. Existing travel guides and their WordPress routes remain available.
+The `/marketplace/` area and homepage product section support general, non-controlled merchandise listings, email/password accounts, up to four product images, product categories, and seller enquiries via Telegram. Product enquiries open a prefilled message to the configured Telegram account; the site does not collect payment or offer checkout. Existing travel guides and their WordPress routes remain available.
 
 Products created before category and quantity-unit fields were introduced are not included in the public catalogue; create a new listing with a supported general-merchandise category and unit to publish it.
 
@@ -45,10 +45,10 @@ No environment variables are required. Vercel detects the root `server.js` Expre
 
 ## Search visibility and content
 
-- Production requests receive route-specific HTML, page titles, descriptions, canonical URLs, Open Graph metadata, and JSON-LD before React loads. Article text and the blog archive are included in the initial response for crawlers and visitors without JavaScript.
-- `/robots.txt` allows public pages and points crawlers to `/sitemap.xml`. The sitemap is generated from published WordPress posts and includes the main pages and blog archive pages.
-- Search results (`?search=`) are marked `noindex,follow`; API routes are excluded from crawling.
-- Keep the canonical domain in `server.js` aligned with the live site (`https://www.localstunners.org`).
+- Production requests receive route-specific HTML, page titles, descriptions, canonical URLs, Open Graph/Twitter metadata, and JSON-LD before React loads. Blog article text, marketplace listings, and product detail content are included in the initial response for crawlers and visitors without JavaScript.
+- Public product details and published WordPress articles are indexable. Seller login/manage pages, filtered marketplace/search pages, and API routes are excluded from indexing.
+- `/robots.txt` allows public pages and points crawlers to `/sitemap.xml`. The sitemap is generated from published WordPress posts, public marketplace products, the main pages, and blog archive pages.
+- Keep the public brand in page titles and structured data aligned with **CBD Vapes & Hemp-Derived Products Shop**, and keep the canonical domain in `server.js` aligned with the verified live domain (`https://www.localstunners.org`).
 - The page/topic map is: homepage for global cannabis law and travel information; blog for destination guides; article routes for destination-specific law and travel questions; About and Contact for genuine publisher information. These are intent themes, not search-volume estimates.
 - Prioritise informational queries such as “cannabis laws in [destination]”, “is cannabis legal in [destination]?” and “travelling with medical cannabis to [destination]” only where current, sourced content can answer the question. Do not optimize for locating or purchasing controlled substances.
 - Existing WordPress posts should be reviewed and revised against current official sources before being presented as current legal guidance; the app cannot verify or rewrite CMS facts automatically. Each destination guide should cite its relevant official law, health, border, or travel authority and show a verified review date.
